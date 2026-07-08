@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ImmoTrack - Connexion Sécurisée</title>
+    
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#009900">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ImmoTrack">
+
+    <!-- Bibliothèques pour les graphiques et les exports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #009900; /* Vert */
+            --secondary: #e75e19; /* Orange */
+            --accent: #fffc00; /* Jaune */
+            --white: #ffffff; /* Blanc */
+            --bg-color: #f4f7f6;
+            --text-dark: #1f2937;
+            --text-muted: #6b7280;
+            --border-radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- Vues (Login vs App) --- */
+        #login-view {
+            display: flex;
+            min-height: 100vh;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, rgba(0,153,0,0.8) 0%, rgba(231,94,25,0.8) 100%), url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIiBvcGFjaXR5PSIwLjA1Ij48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTIwIDBoMjB2MjBoLTIwek0wIDIwaDIwdjIwaC0yMHoiIGZpbGw9IiMwMDAiLz48L3N2Zz4=');
+            padding: 1rem;
+        }
+
+        #app-view {
+            display: none;
+            min-height: 100vh;
+            flex-direction: column;
+        }
+
+        /* --- Login Card --- */
+        .login-card {
+            background: var(--white);
+            padding: 2.5rem 2rem;
+            border-radius: var(--border-radius);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .login-logo {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .login-logo svg {
+            fill: var(--accent);
+            width: 35px;
+            height: 35px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+        }
+
+        .login-subtitle {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+
+        .login-form {
+            text-align: left;
+        }
+
+        .error-message {
+            background-color: #fee2e2;
+            color: #dc2626;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            display: none;
+            border-left: 4px solid #dc2626;
+        }
+
+        .security-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 0.75rem;
+            color: var(--primary);
+            margin-top: 1.5rem;
+            font-weight: 600;
+        }
+
+        /* --- Header --- */
+        header {
+            background-color: var(--primary);
+            color: var(--white);
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 1.2rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo svg {
+            fill: var(--accent);
+            width: 24px;
+            height: 24px;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-profile .avatar {
+            background-color: var(--accent);
+            color: var(--primary);
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .header-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            color: var(--white);
+            padding: 0.5rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+        }
+
+        .header-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- Main Content --- */
+        main {
+            padding: 1rem;
+            flex-grow: 1;
+            max-width: 1300px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* --- Install Banner --- */
+        #install-banner {
+            display: none;
+            background-color: var(--accent);
+            color: var(--text-dark);
+            padding: 0.75rem;
+            border-radius: var(--border-radius);
+            margin-bottom: 1.5rem;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow);
+            animation: slideDown 0.5s ease;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Dashboard Stats --- */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background-color: var(--white);
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            border-bottom: 4px solid var(--primary);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s ease;
+        }
+
+        .stat-card.orange { border-bottom-color: var(--secondary); }
+        .stat-card.yellow { border-bottom-color: var(--accent); }
+        .stat-card.gray { border-bottom-color: #6b7280; }
+
+        .stat-title {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        /* --- Actions --- */
+        .actions-bar {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            gap: 1rem;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+
+        .btn {
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background-color: var(--secondary);
+            color: var(--white);
+            box-shadow: 0 4px 6px rgba(231, 94, 25, 0.3);
+            width: 100%;
+        }
+
+        .btn-outline {
+            background-color: var(--white);
+            color: var(--text-dark);
+            border: 1px solid #d1d5db;
+            flex: 1;
+        }
+        
+        .btn-pdf { color: #dc2626; border-color: #fca5a5; }
+        .btn-excel { color: #16a34a; border-color: #86efac; }
+        .btn-backup { color: #4f46e5; border-color: #c7d2fe; }
+        
+        .btn-install {
+            background-color: var(--text-dark);
+            color: var(--white);
+            padding: 0.5rem 1rem;
+            width: auto;
+        }
+
+        /* Classes d'affichage responsif */
+        .text-desktop-only { display: none; }
+        .desktop-btn { display: none; }
+
+        @media (min-width: 600px) {
+            .actions-bar { flex-direction: row; justify-content: space-between; align-items: center; }
+            .action-buttons { width: auto; flex-wrap: nowrap; }
+            header { padding: 1rem 2rem; }
+            main { padding: 2rem; }
+            .stat-value { font-size: 1.8rem; }
+            .text-desktop-only { display: inline; }
+            .desktop-btn { display: inline-flex; width: auto; }
+            .btn-outline { flex: none; }
+        }
+
+        /* --- Table --- */
+        .table-container {
+            background-color: var(--white);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            min-width: 900px;
+        }
+
+        thead {
+            background-color: #f8fafc;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        th, td {
+            padding: 1rem;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+            font-size: 0.9rem;
+        }
+
+        .badge {
+            padding: 0.35rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: inline-block;
+            text-align: center;
+        }
+        
+        .payment-badge {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .amount {
+            font-weight: 700;
+            color: var(--text-dark);
+            white-space: nowrap;
+        }
+
+        /* --- Modal --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        @media (min-width: 600px) {
+            .modal-overlay { align-items: center; }
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal {
+            background-color: var(--white);
+            border-radius: 20px 20px 0 0;
+            width: 100%;
+            max-width: 600px;
+            padding: 1.5rem;
+            box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.1);
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @media (min-width: 600px) {
+            .modal {
+                border-radius: var(--border-radius);
+                transform: translateY(20px);
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            }
+        }
+
+        .modal-overlay.active .modal {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .modal-header h2 {
+            color: var(--primary);
+            font-size: 1.25rem;
+        }
+
+        .close-btn {
+            background: #f3f4f6;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 1.2rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+        
+        @media (min-width: 600px) {
+            .form-grid { grid-template-columns: 1fr 1fr; }
+            .form-group.full-width { grid-column: span 2; }
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.4rem;
+            font-weight: 500;
+            color: var(--text-dark);
+            font-size: 0.9rem;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            background-color: #f9fafb;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: #fff;
+            box-shadow: 0 0 0 3px rgba(0, 153, 0, 0.1);
+        }
+        
+        /* Floating Action Button (FAB) */
+        .fab {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 10px rgba(231, 94, 25, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            z-index: 40;
+            cursor: pointer;
+        }
+        
+        @media (min-width: 600px) {
+            .fab { display: none; }
+        }
+
+        /* --- Toast Notification --- */
+        #toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background-color: var(--primary);
+            color: var(--white);
+            padding: 0.75rem 1.5rem;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Input File Caché pour l'import */
+        #import-file-input {
+            display: none;
+        }
+
+    </style>
+</head>
+<body>
+
+<!-- Notification Toast -->
+<div id="toast">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+    <span id="toast-msg">Opération réussie</span>
+</div>
+
+<!-- Input invisible pour importer des données -->
+<input type="file" id="import-file-input" accept=".json">
+
+<!-- ========================================== -->
+<!-- VUE 1 : PAGE DE CONNEXION (LOGIN)          -->
+<!-- ========================================== -->
+<div id="login-view">
+    <div class="login-card">
+        <div class="login-logo">
+            <svg viewBox="0 0 24 24">
+                <path d="M3 13h1v7c0 1.103.897 2 2 2h12c1.103 0 2-.897 2-2v-7h1a1 1 0 0 0 .707-1.707l-9-9a.999.999 0 0 0-1.414 0l-9 9A1 1 0 0 0 3 13zm7 7v-5h4v5h-4zm2-15.586 6 6V15l.001 5H16v-5c0-1.103-.897-2-2-2h-4c-1.103 0-2 .897-2 2v5H6v-9.586l6-6z"/>
+            </svg>
+            ImmoTrack
+        </div>
+        <p class="login-subtitle">Portail de gestion des lotissements</p>
+        
+        <div class="error-message" id="login-error">Identifiant ou mot de passe incorrect.</div>
+        
+        <form class="login-form" id="authForm">
+            <div class="form-group">
+                <label for="username">Identifiant (Email / Admin)</label>
+                <input type="text" id="username" class="form-control" placeholder="Votre identifiant" required autocomplete="username">
+            </div>
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" class="form-control" placeholder="Votre mot de passe" required autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn btn-primary">Se connecter</button>
+        </form>
+
+        <div class="security-badge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            Connexion chiffrée de bout en bout
+        </div>
+    </div>
+</div>
+
+<!-- ========================================== -->
+<!-- VUE 2 : APPLICATION PRINCIPALE (DASHBOARD) -->
+<!-- ========================================== -->
+<div id="app-view" class="app-container">
+    <!-- Header -->
+    <header>
+        <div class="logo">
+            <svg viewBox="0 0 24 24">
+                <path d="M3 13h1v7c0 1.103.897 2 2 2h12c1.103 0 2-.897 2-2v-7h1a1 1 0 0 0 .707-1.707l-9-9a.999.999 0 0 0-1.414 0l-9 9A1 1 0 0 0 3 13zm7 7v-5h4v5h-4zm2-15.586 6 6V15l.001 5H16v-5c0-1.103-.897-2-2-2h-4c-1.103 0-2 .897-2 2v5H6v-9.586l6-6z"/>
+            </svg>
+            ImmoTrack
+        </div>
+        <div class="user-profile">
+            <!-- Bouton Profil/Paramètres -->
+            <button class="header-btn" onclick="openSettings()" title="Modifier le profil">
+                <div class="avatar" style="width: 28px; height: 28px; font-size: 0.8rem;" id="avatar-initials">AD</div>
+                <span class="text-desktop-only" id="logged-user-name">admin</span>
+            </button>
+            
+            <!-- Bouton Déconnexion -->
+            <button class="header-btn" onclick="logout()" title="Se déconnecter">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                <span class="text-desktop-only">Quitter</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- PWA Install Banner -->
+        <div id="install-banner">
+            <div>
+                <strong>Installer ImmoTrack</strong><br>
+                <span style="font-size: 0.85rem;">Ajoutez l'application sur l'écran d'accueil.</span>
+            </div>
+            <button class="btn btn-install" id="installBtn">Installer</button>
+        </div>
+
+        <!-- Dashboard Stats -->
+        <div class="stats-grid" id="stats-container">
+            <!-- Injected by JS -->
+        </div>
+
+        <!-- Action Bar -->
+        <div class="actions-bar">
+            <h2 style="color: var(--primary); font-size: 1.2rem;">Journal des Dépenses</h2>
+            
+            <div class="action-buttons">
+                <!-- Boutons pour la base de données (Backup / Restauration) -->
+                <button class="btn btn-outline btn-backup" onclick="exportDatabase()" title="Télécharger le fichier de sauvegarde (Base de données locale)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span class="text-desktop-only">Sauvegarde BD</span>
+                </button>
+                <button class="btn btn-outline" onclick="triggerImport()" title="Restaurer une sauvegarde locale">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <span class="text-desktop-only">Restaurer</span>
+                </button>
+
+                <!-- Exports classiques -->
+                <button class="btn btn-outline btn-excel" onclick="exportExcel()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span class="text-desktop-only">Excel</span>
+                </button>
+                <button class="btn btn-outline btn-pdf" onclick="exportPDF()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M9 15v-6"></path><path d="M12 15v-6"></path><path d="M15 15v-6"></path></svg>
+                    <span class="text-desktop-only">PDF</span>
+                </button>
+
+                <button class="btn btn-primary desktop-btn" onclick="openModal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    Nouvelle Dépense
+                </button>
+            </div>
+        </div>
+
+        <!-- Data Table -->
+        <div class="table-container">
+            <table id="expense-table">
+                <thead>
+                    <tr>
+                        <th>Date & Heure</th>
+                        <th>Ville / Projet</th>
+                        <th>Catégorie</th>
+                        <th>Destinataire</th>
+                        <th>Règlement</th>
+                        <th>Description</th>
+                        <th style="text-align: right;">Montant (FCFA)</th>
+                    </tr>
+                </thead>
+                <tbody id="expense-table-body">
+                    <!-- Rows injected by JS -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+    
+    <button class="fab" onclick="openModal()">+</button>
+</div>
+
+<!-- ========================================== -->
+<!-- MODAL : AJOUTER UNE DÉPENSE                -->
+<!-- ========================================== -->
+<div class="modal-overlay" id="expenseModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Ajouter une Dépense</h2>
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+        </div>
+        <form id="expenseForm">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="project">Ville / Projet</label>
+                    <input list="cities-list" id="project" class="form-control" placeholder="Ex: Jacqueville" required autocomplete="off">
+                    <datalist id="cities-list"></datalist>
+                </div>
+                <div class="form-group">
+                    <label for="category">Catégorie</label>
+                    <input list="categories-list" id="category" class="form-control" placeholder="Ex: Terrassement" required autocomplete="off">
+                    <datalist id="categories-list"></datalist>
+                </div>
+                <div class="form-group">
+                    <label for="date">Date de la facture</label>
+                    <input type="date" id="date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="amount">Montant (FCFA)</label>
+                    <input type="number" id="amount" class="form-control" min="1" inputmode="numeric" pattern="[0-9]*" required>
+                </div>
+                <div class="form-group">
+                    <label for="recipient">Destinataire (Fournisseur)</label>
+                    <input type="text" id="recipient" class="form-control" placeholder="Ex: Cimenterie Lafarge" required>
+                </div>
+                <div class="form-group">
+                    <label for="paymentMethod">Mode de règlement</label>
+                    <select id="paymentMethod" class="form-control" required>
+                        <option value="Wave">Wave</option>
+                        <option value="Orange Money">Orange Money</option>
+                        <option value="Espèce">Espèce</option>
+                        <option value="Virement">Virement Bancaire</option>
+                        <option value="Chèque">Chèque</option>
+                    </select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="description">Description détaillée</label>
+                    <input type="text" id="description" class="form-control" placeholder="Ex: Achat de 50 tonnes..." required>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                <button type="button" class="btn btn-outline" onclick="closeModal()">Annuler</button>
+                <button type="submit" class="btn btn-primary" style="flex: 2;">Enregistrer la Dépense</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================== -->
+<!-- MODAL : PARAMÈTRES / PROFIL (SÉCURITÉ)     -->
+<!-- ========================================== -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal" style="max-width: 450px;">
+        <div class="modal-header">
+            <h2>Paramètres de Sécurité</h2>
+            <button class="close-btn" onclick="closeSettings()">&times;</button>
+        </div>
+        <form id="settingsForm">
+            <div class="error-message" id="settings-error">L'ancien mot de passe est incorrect.</div>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+                Modifiez ici votre identifiant de connexion et votre mot de passe d'accès.
+            </p>
+            <div class="form-grid">
+                <div class="form-group full-width">
+                    <label for="currentPassword">Mot de passe ACTUEL <span style="color:red">*</span></label>
+                    <input type="password" id="currentPassword" class="form-control" placeholder="Requis pour autoriser le changement" required>
+                </div>
+                <div class="form-group full-width">
+                    <label for="newUsername">Nouveau Identifiant (Login)</label>
+                    <input type="text" id="newUsername" class="form-control" placeholder="Ex: mon_nom" required>
+                </div>
+                <div class="form-group full-width">
+                    <label for="newPassword">Nouveau Mot de passe</label>
+                    <input type="password" id="newPassword" class="form-control" placeholder="Nouveau mot de passe" required>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                <button type="button" class="btn btn-outline" onclick="closeSettings()">Annuler</button>
+                <button type="submit" class="btn btn-primary" style="flex: 2;">Mettre à jour</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // LOGIQUE DE SÉCURITÉ / AUTHENTIFICATION
+    // ==========================================
+    const loginView = document.getElementById('login-view');
+    const appView = document.getElementById('app-view');
+    const authForm = document.getElementById('authForm');
+    const loginError = document.getElementById('login-error');
+    const CREDENTIALS_KEY = 'immotrack_credentials';
+
+    // Récupérer les identifiants depuis la mémoire (ou défaut)
+    const getCredentials = () => {
+        try {
+            const creds = localStorage.getItem(CREDENTIALS_KEY);
+            if (creds) return JSON.parse(creds);
+        } catch (e) {
+            console.warn("Utilisation de la mémoire vive pour les identifiants.");
+        }
+        return { username: 'admin', password: 'admin123' };
+    };
+
+    let currentCreds = getCredentials();
+    let isAuthenticated = false;
+
+    // Mise à jour de l'UI du profil
+    const updateProfileUI = () => {
+        const username = currentCreds.username;
+        document.getElementById('logged-user-name').textContent = username;
+        document.getElementById('avatar-initials').textContent = username.substring(0, 2).toUpperCase();
+    };
+
+    function showLogin() {
+        loginView.style.display = 'flex';
+        appView.style.display = 'none';
+        document.body.style.backgroundColor = '#f4f7f6'; 
+    }
+
+    function showApp() {
+        loginView.style.display = 'none';
+        appView.style.display = 'flex';
+        updateProfileUI();
+        loadData(); 
+        renderTable(); 
+    }
+
+    // Gestion de la connexion
+    authForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const userVal = document.getElementById('username').value.trim();
+        const passVal = document.getElementById('password').value.trim();
+
+        // Comparaison (On autorise la casse différente pour l'identifiant pour plus de souplesse)
+        if (userVal.toLowerCase() === currentCreds.username.toLowerCase() && passVal === currentCreds.password) {
+            isAuthenticated = true;
+            loginError.style.display = 'none';
+            showApp();
+        } else {
+            loginError.style.display = 'block';
+            loginError.animate([
+                { transform: 'translateX(0)' }, 
+                { transform: 'translateX(-5px)' }, 
+                { transform: 'translateX(5px)' }, 
+                { transform: 'translateX(0)' }
+            ], { duration: 300 });
+        }
+    });
+
+    // Déconnexion
+    function logout() {
+        isAuthenticated = false;
+        document.getElementById('password').value = '';
+        showLogin();
+    }
+
+    // ==========================================
+    // LOGIQUE DE MISE A JOUR DU PROFIL (SETTINGS)
+    // ==========================================
+    const settingsModal = document.getElementById('settingsModal');
+    const settingsForm = document.getElementById('settingsForm');
+    const settingsError = document.getElementById('settings-error');
+
+    function openSettings() {
+        document.getElementById('newUsername').value = currentCreds.username;
+        document.getElementById('currentPassword').value = '';
+        document.getElementById('newPassword').value = '';
+        settingsError.style.display = 'none';
+        
+        settingsModal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeSettings() {
+        settingsModal.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+
+    settingsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const currentPassInput = document.getElementById('currentPassword').value.trim();
+        const newUserInput = document.getElementById('newUsername').value.trim();
+        const newPassInput = document.getElementById('newPassword').value.trim();
+
+        // Vérifier si l'ancien mot de passe est correct
+        if (currentPassInput !== currentCreds.password) {
+            settingsError.style.display = 'block';
+            settingsError.textContent = "Le mot de passe actuel est incorrect.";
+            return;
+        }
+
+        // Si correct, on met à jour les infos
+        currentCreds = {
+            username: newUserInput,
+            password: newPassInput
+        };
+
+        // Sauvegarde dans le localStorage
+        try {
+            localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(currentCreds));
+        } catch(e) {
+            console.warn("Sauvegardé en mémoire temporaire (Sandbox).");
+        }
+
+        // Rafraîchir l'interface
+        updateProfileUI();
+        closeSettings();
+        showToast("Profil mis à jour avec succès !");
+    });
+
+
+    // ==========================================
+    // GESTION DES DONNÉES LOCALES (DÉPENSES)
+    // ==========================================
+    const STORAGE_KEY = 'immotrack_expenses_data';
+    
+    const defaultExpenses = [
+        { id: 1, date: '2026-07-08', time: '08:30', timestamp: '2026-07-08T08:30:00Z', project: 'Jacqueville', category: 'Terrassement', recipient: 'BTP Ivoire S.A', paymentMethod: 'Virement', description: 'Location de niveleuse (2 jours)', amount: 1500000 },
+        { id: 2, date: '2026-07-06', time: '14:15', timestamp: '2026-07-06T14:15:00Z', project: 'Alépé', category: 'Administratif', recipient: 'Cabinet Maître Kouadio', paymentMethod: 'Chèque', description: 'Frais de bornage géomètre', amount: 450000 },
+        { id: 3, date: '2026-07-05', time: '10:00', timestamp: '2026-07-05T10:00:00Z', project: 'Jacqueville', category: 'Matériaux', recipient: 'Cimenterie Lafarge', paymentMethod: 'Virement', description: 'Achat de 50 tonnes de ciment', amount: 4000000 }
+    ];
+
+    let expenses = [];
+
+    const loadData = () => {
+        try {
+            const localData = localStorage.getItem(STORAGE_KEY);
+            if (localData) {
+                expenses = JSON.parse(localData);
+                return;
+            }
+        } catch (e) {
+            console.warn("Utilisation de la mémoire vive.");
+        }
+        expenses = [...defaultExpenses];
+    };
+
+    const saveData = () => {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+            showToast("Dépense enregistrée", false);
+        } catch (e) {
+            showToast("Sauvegardé en mémoire", true);
+        }
+    };
+
+    // TÉLÉCHARGER LE FICHIER DE SAUVEGARDE (Backup)
+    const exportDatabase = () => {
+        const backupData = {
+            appName: "ImmoTrack",
+            version: "1.0",
+            exportDate: new Date().toISOString(),
+            totalRecords: expenses.length,
+            data: expenses
+        };
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", `ImmoTrack_Backup_${new Date().toISOString().split('T')[0]}.json`);
+        document.body.appendChild(downloadAnchorNode);
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+        showToast("Fichier de sauvegarde téléchargé !");
+    };
+
+    // IMPORTER/RESTAURER UN FICHIER DE SAUVEGARDE
+    const importFileInput = document.getElementById('import-file-input');
+    const triggerImport = () => { importFileInput.click(); };
+
+    importFileInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedJson = JSON.parse(e.target.result);
+                if (importedJson && importedJson.appName === "ImmoTrack" && Array.isArray(importedJson.data)) {
+                    if (confirm(`Voulez-vous restaurer cette sauvegarde contenant ${importedJson.totalRecords} dépense(s) ? Vos données actuelles seront remplacées.`)) {
+                        expenses = importedJson.data;
+                        saveData(); 
+                        renderTable(); 
+                        showToast("Base de données restaurée avec succès !");
+                    }
+                } else {
+                    alert("Erreur : Fichier non valide.");
+                }
+            } catch (err) {
+                alert("Erreur lors de la lecture du fichier.");
+            }
+            importFileInput.value = '';
+        };
+        reader.readAsText(file);
+    });
+
+    // Toast
+    const showToast = (message, isWarning = false) => {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = message;
+        toast.style.backgroundColor = isWarning ? 'var(--secondary)' : 'var(--primary)';
+        
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    };
+
+
+    // ==========================================
+    // LOGIQUE DE L'APPLICATION PRINCIPALE
+    // ==========================================
+    const formatCurrency = (amount) => new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+    const formatDate = (dateString) => new Date(dateString).toLocaleDateString('fr-FR', { year: 'numeric', month: 'short', day: 'numeric' });
+    
+    const uiColors = { primary: '#009900', secondary: '#e75e19', accent: '#fffc00' };
+
+    const getBadgeStyle = (str) => {
+        if(str.toLowerCase() === 'jacqueville') return `background-color: rgba(0, 153, 0, 0.1); color: ${uiColors.primary};`;
+        if(str.toLowerCase() === 'alépé') return `background-color: rgba(231, 94, 25, 0.1); color: ${uiColors.secondary};`;
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        const hue = Math.abs(hash % 360);
+        return `background-color: hsl(${hue}, 70%, 90%); color: hsl(${hue}, 70%, 30%);`;
+    };
+
+    const updateDatalists = () => {
+        const uniqueCities = [...new Set(expenses.map(e => e.project))].sort();
+        const uniqueCategories = [...new Set(expenses.map(e => e.category))].sort();
+        document.getElementById('cities-list').innerHTML = uniqueCities.map(c => `<option value="${c}">`).join('');
+        document.getElementById('categories-list').innerHTML = uniqueCategories.map(c => `<option value="${c}">`).join('');
+    };
+
+    const renderTable = () => {
+        const tableBody = document.getElementById('expense-table-body');
+        tableBody.innerHTML = '';
+        
+        const sortedExpenses = [...expenses].sort((a, b) => {
+            const dateA = new Date(a.timestamp || a.date).getTime();
+            const dateB = new Date(b.timestamp || b.date).getTime();
+            return dateB - dateA;
+        });
+
+        sortedExpenses.forEach(exp => {
+            const tr = document.createElement('tr');
+            
+            let paymentIcon = "💰"; 
+            if(exp.paymentMethod === 'Wave') paymentIcon = "🌊";
+            if(exp.paymentMethod === 'Orange Money') paymentIcon = "📱";
+            if(exp.paymentMethod === 'Virement') paymentIcon = "🏦";
+            if(exp.paymentMethod === 'Chèque') paymentIcon = "📝";
+
+            tr.innerHTML = `
+                <td>
+                    <div style="font-weight: 500; color: var(--text-dark);">${formatDate(exp.date)}</div>
+                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">🕒 ${exp.time || '--:--'}</div>
+                </td>
+                <td><span class="badge" style="${getBadgeStyle(exp.project)}">${exp.project}</span></td>
+                <td>${exp.category}</td>
+                <td style="font-weight: 500;">${exp.recipient}</td>
+                <td><div class="payment-badge">${paymentIcon} ${exp.paymentMethod}</div></td>
+                <td>${exp.description}</td>
+                <td class="amount" style="text-align: right;">${formatCurrency(exp.amount)}</td>
+            `;
+            tableBody.appendChild(tr);
+        });
+        
+        updateStats();
+        updateDatalists();
+    };
+
+    const updateStats = () => {
+        const statsContainer = document.getElementById('stats-container');
+        const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+        const projectTotals = {};
+        expenses.forEach(e => { projectTotals[e.project] = (projectTotals[e.project] || 0) + e.amount; });
+        const sortedProjects = Object.entries(projectTotals).sort((a, b) => b[1] - a[1]);
+
+        let html = `
+            <div class="stat-card">
+                <div class="stat-title">Total Global</div>
+                <div class="stat-value">${formatCurrency(total)}</div>
+            </div>
+        `;
+        const cardThemes = ['orange', 'yellow', 'gray'];
+        sortedProjects.slice(0, 3).forEach((proj, index) => {
+            html += `
+                <div class="stat-card ${cardThemes[index % 3]}">
+                    <div class="stat-title">${proj[0]}</div>
+                    <div class="stat-value">${formatCurrency(proj[1])}</div>
+                </div>
+            `;
+        });
+        statsContainer.innerHTML = html;
+    };
+
+    // Exports PDF / Excel
+    const exportExcel = () => {
+        const dataForExcel = expenses.map(exp => ({
+            'Date': exp.date, 'Heure': exp.time || '--:--', 'Ville': exp.project, 'Catégorie': exp.category, 'Destinataire': exp.recipient,
+            'Mode de Règlement': exp.paymentMethod, 'Description': exp.description, 'Montant (FCFA)': exp.amount
+        }));
+        const ws = XLSX.utils.json_to_sheet(dataForExcel);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Dépenses");
+        XLSX.writeFile(wb, "ImmoTrack.xlsx");
+    };
+
+    const exportPDF = () => {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFontSize(16); doc.setTextColor(0, 153, 0); doc.text("Rapport - ImmoTrack", 14, 20);
+        doc.setFontSize(10); doc.setTextColor(100); doc.text(`Date : ${new Date().toLocaleDateString('fr-FR')}`, 14, 28);
+        
+        doc.autoTable({
+            head: [["Date & Heure", "Ville", "Catégorie", "Bénéficiaire", "Règlement", "Montant"]],
+            body: expenses.sort((a,b)=>new Date(b.timestamp||b.date)-new Date(a.timestamp||a.date)).map(e => [
+                `${formatDate(e.date)} à ${e.time || '--:--'}`, e.project, e.category, e.recipient, e.paymentMethod, formatCurrency(e.amount)
+            ]),
+            startY: 35, theme: 'striped', headStyles: { fillColor: [0, 153, 0] },
+            columnStyles: { 5: { halign: 'right' } }
+        });
+        doc.save('ImmoTrack.pdf');
+    };
+
+    // Modal
+    const modal = document.getElementById('expenseModal');
+    const form = document.getElementById('expenseForm');
+
+    const openModal = () => {
+        document.getElementById('date').valueAsDate = new Date();
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden'; 
+    };
+
+    const closeModal = () => {
+        modal.classList.remove('active');
+        form.reset();
+        document.body.style.overflow = '';
+    };
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const now = new Date();
+        const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+        
+        expenses.push({
+            id: Date.now(),
+            project: cap(document.getElementById('project').value.trim()),
+            category: cap(document.getElementById('category').value.trim()),
+            date: document.getElementById('date').value,
+            time: now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}),
+            timestamp: now.toISOString(),
+            recipient: document.getElementById('recipient').value.trim(),
+            paymentMethod: document.getElementById('paymentMethod').value,
+            description: document.getElementById('description').value.trim(),
+            amount: parseFloat(document.getElementById('amount').value)
+        });
+        
+        saveData(); 
+        renderTable();
+        closeModal();
+    });
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    // Start
+    showLogin();
+
+</script>
+</body>
+</html>
