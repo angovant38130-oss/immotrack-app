@@ -13,11 +13,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ImmoTrack">
 
-    <!-- Bibliothèques pour les graphiques et les exports -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Bibliothèques pour les exports et graphiques -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <!-- Highcharts pour Graphique 3D et Histogramme -->
+    <script src="https://code.highcharts.com/highcharts.js"></script>
+    <script src="https://code.highcharts.com/highcharts-3d.js"></script>
 
     <style>
         :root {
@@ -219,7 +222,7 @@
         /* --- Dashboard Stats --- */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
             gap: 1rem;
             margin-bottom: 2rem;
         }
@@ -240,7 +243,7 @@
         .stat-card.gray { border-bottom-color: #6b7280; }
 
         .stat-title {
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.05em;
@@ -254,6 +257,49 @@
             font-size: 1.5rem;
             font-weight: 700;
             color: var(--text-dark);
+        }
+
+        /* Project Status Badges */
+        .status-badge {
+            font-size: 0.65rem;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .status-en-cours { background-color: #e0f2fe; color: #2563eb; border: 1px solid #bfdbfe; }
+        .status-valide { background-color: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; }
+        .status-abandonne { background-color: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+
+        /* --- Charts Grid --- */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-card {
+            background-color: var(--white);
+            padding: 1.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .chart-card h3 {
+            margin-bottom: 1rem;
+            color: var(--text-dark);
+            font-size: 1.1rem;
+            align-self: flex-start;
+        }
+
+        .chart-container {
+            height: 300px;
+            width: 100%;
         }
 
         /* --- Actions --- */
@@ -304,13 +350,6 @@
         .btn-excel { color: #16a34a; border-color: #86efac; }
         .btn-backup { color: #4f46e5; border-color: #c7d2fe; }
         
-        .btn-install {
-            background-color: var(--text-dark);
-            color: var(--white);
-            padding: 0.5rem 1rem;
-            width: auto;
-        }
-
         /* Classes d'affichage responsif */
         .text-desktop-only { display: none; }
         .desktop-btn { display: none; }
@@ -378,7 +417,7 @@
             white-space: nowrap;
         }
 
-        /* --- Modal --- */
+        /* --- Modals --- */
         .modal-overlay {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -544,6 +583,9 @@
             display: none;
         }
 
+        /* Highcharts Credits override */
+        .highcharts-credits { display: none !important; }
+
     </style>
 </head>
 <body>
@@ -620,18 +662,21 @@
 
     <!-- Main Content -->
     <main>
-        <!-- PWA Install Banner -->
-        <div id="install-banner">
-            <div>
-                <strong>Installer ImmoTrack</strong><br>
-                <span style="font-size: 0.85rem;">Ajoutez l'application sur l'écran d'accueil.</span>
-            </div>
-            <button class="btn btn-install" id="installBtn">Installer</button>
-        </div>
-
         <!-- Dashboard Stats -->
         <div class="stats-grid" id="stats-container">
             <!-- Injected by JS -->
+        </div>
+
+        <!-- NEW: Charts Grid -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>Répartition par Projet (3D)</h3>
+                <div id="pieChartContainer" class="chart-container"></div>
+            </div>
+            <div class="chart-card">
+                <h3>Dépenses par Catégorie</h3>
+                <div id="barChartContainer" class="chart-container"></div>
+            </div>
         </div>
 
         <!-- Action Bar -->
@@ -639,14 +684,19 @@
             <h2 style="color: var(--primary); font-size: 1.2rem;">Journal des Dépenses</h2>
             
             <div class="action-buttons">
-                <!-- Boutons pour la base de données (Backup / Restauration) -->
+                <!-- Nouveau bouton: Gestion des Statuts de Projets -->
+                <button class="btn btn-outline" onclick="openProjectsModal()" title="Définir si un projet est Validé ou Abandonné">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                    <span class="text-desktop-only">Statut des Projets</span>
+                </button>
+
+                <!-- Boutons de Sauvegarde BD / Restauration -->
                 <button class="btn btn-outline btn-backup" onclick="exportDatabase()" title="Télécharger le fichier de sauvegarde (Base de données locale)">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                     <span class="text-desktop-only">Sauvegarde BD</span>
                 </button>
                 <button class="btn btn-outline" onclick="triggerImport()" title="Restaurer une sauvegarde locale">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                    <span class="text-desktop-only">Restaurer</span>
                 </button>
 
                 <!-- Exports classiques -->
@@ -750,6 +800,27 @@
 </div>
 
 <!-- ========================================== -->
+<!-- MODAL : GESTION DES STATUTS DE PROJETS     -->
+<!-- ========================================== -->
+<div class="modal-overlay" id="projectsModal">
+    <div class="modal" style="max-width: 500px;">
+        <div class="modal-header">
+            <h2>Statut des Projets</h2>
+            <button class="close-btn" onclick="closeProjectsModal()">&times;</button>
+        </div>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+            Définissez ici l'état d'avancement global de chacun de vos lotissements.
+        </p>
+        <div id="projects-list-container">
+            <!-- Liste injectée par JS -->
+        </div>
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="button" class="btn btn-primary" onclick="closeProjectsModal()">Terminé</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================== -->
 <!-- MODAL : PARAMÈTRES / PROFIL (SÉCURITÉ)     -->
 <!-- ========================================== -->
 <div class="modal-overlay" id="settingsModal">
@@ -795,7 +866,6 @@
     const loginError = document.getElementById('login-error');
     const CREDENTIALS_KEY = 'immotrack_credentials';
 
-    // Récupérer les identifiants depuis la mémoire (ou défaut)
     const getCredentials = () => {
         try {
             const creds = localStorage.getItem(CREDENTIALS_KEY);
@@ -809,7 +879,6 @@
     let currentCreds = getCredentials();
     let isAuthenticated = false;
 
-    // Mise à jour de l'UI du profil
     const updateProfileUI = () => {
         const username = currentCreds.username;
         document.getElementById('logged-user-name').textContent = username;
@@ -830,13 +899,11 @@
         renderTable(); 
     }
 
-    // Gestion de la connexion
     authForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const userVal = document.getElementById('username').value.trim();
         const passVal = document.getElementById('password').value.trim();
 
-        // Comparaison (On autorise la casse différente pour l'identifiant pour plus de souplesse)
         if (userVal.toLowerCase() === currentCreds.username.toLowerCase() && passVal === currentCreds.password) {
             isAuthenticated = true;
             loginError.style.display = 'none';
@@ -844,24 +911,19 @@
         } else {
             loginError.style.display = 'block';
             loginError.animate([
-                { transform: 'translateX(0)' }, 
-                { transform: 'translateX(-5px)' }, 
-                { transform: 'translateX(5px)' }, 
-                { transform: 'translateX(0)' }
+                { transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, 
+                { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }
             ], { duration: 300 });
         }
     });
 
-    // Déconnexion
     function logout() {
         isAuthenticated = false;
         document.getElementById('password').value = '';
         showLogin();
     }
 
-    // ==========================================
-    // LOGIQUE DE MISE A JOUR DU PROFIL (SETTINGS)
-    // ==========================================
+    // Paramètres Sécurité
     const settingsModal = document.getElementById('settingsModal');
     const settingsForm = document.getElementById('settingsForm');
     const settingsError = document.getElementById('settings-error');
@@ -871,14 +933,11 @@
         document.getElementById('currentPassword').value = '';
         document.getElementById('newPassword').value = '';
         settingsError.style.display = 'none';
-        
         settingsModal.classList.add('active');
-        document.body.style.overflow = 'hidden';
     }
 
     function closeSettings() {
         settingsModal.classList.remove('active');
-        document.body.style.overflow = '';
     }
 
     settingsForm.addEventListener('submit', (e) => {
@@ -887,27 +946,15 @@
         const newUserInput = document.getElementById('newUsername').value.trim();
         const newPassInput = document.getElementById('newPassword').value.trim();
 
-        // Vérifier si l'ancien mot de passe est correct
         if (currentPassInput !== currentCreds.password) {
             settingsError.style.display = 'block';
             settingsError.textContent = "Le mot de passe actuel est incorrect.";
             return;
         }
 
-        // Si correct, on met à jour les infos
-        currentCreds = {
-            username: newUserInput,
-            password: newPassInput
-        };
+        currentCreds = { username: newUserInput, password: newPassInput };
 
-        // Sauvegarde dans le localStorage
-        try {
-            localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(currentCreds));
-        } catch(e) {
-            console.warn("Sauvegardé en mémoire temporaire (Sandbox).");
-        }
-
-        // Rafraîchir l'interface
+        try { localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(currentCreds)); } catch(e) {}
         updateProfileUI();
         closeSettings();
         showToast("Profil mis à jour avec succès !");
@@ -915,48 +962,54 @@
 
 
     // ==========================================
-    // GESTION DES DONNÉES LOCALES (DÉPENSES)
+    // GESTION DES DONNÉES (DÉPENSES ET STATUTS)
     // ==========================================
     const STORAGE_KEY = 'immotrack_expenses_data';
+    const STATUS_KEY = 'immotrack_projects_status';
     
+    let expenses = [];
+    let projectStatuses = {}; 
+
     const defaultExpenses = [
         { id: 1, date: '2026-07-08', time: '08:30', timestamp: '2026-07-08T08:30:00Z', project: 'Jacqueville', category: 'Terrassement', recipient: 'BTP Ivoire S.A', paymentMethod: 'Virement', description: 'Location de niveleuse (2 jours)', amount: 1500000 },
         { id: 2, date: '2026-07-06', time: '14:15', timestamp: '2026-07-06T14:15:00Z', project: 'Alépé', category: 'Administratif', recipient: 'Cabinet Maître Kouadio', paymentMethod: 'Chèque', description: 'Frais de bornage géomètre', amount: 450000 },
-        { id: 3, date: '2026-07-05', time: '10:00', timestamp: '2026-07-05T10:00:00Z', project: 'Jacqueville', category: 'Matériaux', recipient: 'Cimenterie Lafarge', paymentMethod: 'Virement', description: 'Achat de 50 tonnes de ciment', amount: 4000000 }
+        { id: 3, date: '2026-07-05', time: '10:00', timestamp: '2026-07-05T10:00:00Z', project: 'Jacqueville', category: 'Matériaux', recipient: 'Cimenterie Lafarge', paymentMethod: 'Virement', description: 'Achat de 50 tonnes de ciment', amount: 4000000 },
+        { id: 4, date: '2026-07-02', time: '16:45', timestamp: '2026-07-02T16:45:00Z', project: 'Bingerville', category: 'Transport', recipient: 'Station Shell', paymentMethod: 'Espèce', description: 'Carburant pour visite site', amount: 50000 },
+        { id: 5, date: '2026-06-28', time: '18:00', timestamp: '2026-06-28T18:00:00Z', project: 'Alépé', category: 'Main d\'œuvre', recipient: 'M. Diomandé', paymentMethod: 'Wave', description: 'Paie des maçons (Semaine 4)', amount: 350000 }
     ];
-
-    let expenses = [];
 
     const loadData = () => {
         try {
             const localData = localStorage.getItem(STORAGE_KEY);
-            if (localData) {
-                expenses = JSON.parse(localData);
-                return;
-            }
+            const localStatuses = localStorage.getItem(STATUS_KEY);
+            if (localData) expenses = JSON.parse(localData);
+            else expenses = [...defaultExpenses];
+
+            if (localStatuses) projectStatuses = JSON.parse(localStatuses);
         } catch (e) {
-            console.warn("Utilisation de la mémoire vive.");
+            expenses = [...defaultExpenses];
         }
-        expenses = [...defaultExpenses];
     };
 
     const saveData = () => {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
-            showToast("Dépense enregistrée", false);
+            localStorage.setItem(STATUS_KEY, JSON.stringify(projectStatuses));
+            showToast("Sauvegardé avec succès", false);
         } catch (e) {
             showToast("Sauvegardé en mémoire", true);
         }
     };
 
-    // TÉLÉCHARGER LE FICHIER DE SAUVEGARDE (Backup)
+    // Export/Import BD
     const exportDatabase = () => {
         const backupData = {
             appName: "ImmoTrack",
-            version: "1.0",
+            version: "1.1",
             exportDate: new Date().toISOString(),
             totalRecords: expenses.length,
-            data: expenses
+            data: expenses,
+            statuses: projectStatuses
         };
         const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
         const downloadAnchorNode = document.createElement('a');
@@ -968,7 +1021,6 @@
         showToast("Fichier de sauvegarde téléchargé !");
     };
 
-    // IMPORTER/RESTAURER UN FICHIER DE SAUVEGARDE
     const importFileInput = document.getElementById('import-file-input');
     const triggerImport = () => { importFileInput.click(); };
 
@@ -981,36 +1033,31 @@
             try {
                 const importedJson = JSON.parse(e.target.result);
                 if (importedJson && importedJson.appName === "ImmoTrack" && Array.isArray(importedJson.data)) {
-                    if (confirm(`Voulez-vous restaurer cette sauvegarde contenant ${importedJson.totalRecords} dépense(s) ? Vos données actuelles seront remplacées.`)) {
+                    if (confirm(`Restaurer cette sauvegarde ? Vos données actuelles seront remplacées.`)) {
                         expenses = importedJson.data;
+                        if(importedJson.statuses) projectStatuses = importedJson.statuses;
                         saveData(); 
                         renderTable(); 
-                        showToast("Base de données restaurée avec succès !");
+                        showToast("Base de données restaurée !");
                     }
-                } else {
-                    alert("Erreur : Fichier non valide.");
-                }
-            } catch (err) {
-                alert("Erreur lors de la lecture du fichier.");
-            }
+                } else { alert("Fichier non valide."); }
+            } catch (err) { alert("Erreur lors de la lecture du fichier."); }
             importFileInput.value = '';
         };
         reader.readAsText(file);
     });
 
-    // Toast
     const showToast = (message, isWarning = false) => {
         const toast = document.getElementById('toast');
         document.getElementById('toast-msg').textContent = message;
         toast.style.backgroundColor = isWarning ? 'var(--secondary)' : 'var(--primary)';
-        
         toast.classList.add('show');
         setTimeout(() => toast.classList.remove('show'), 3000);
     };
 
 
     // ==========================================
-    // LOGIQUE DE L'APPLICATION PRINCIPALE
+    // LOGIQUE DE L'APPLICATION ET STATUTS DE PROJET
     // ==========================================
     const formatCurrency = (amount) => new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
     const formatDate = (dateString) => new Date(dateString).toLocaleDateString('fr-FR', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -1068,6 +1115,7 @@
         });
         
         updateStats();
+        updateCharts(); // Mise à jour des graphiques 3D / Histogramme
         updateDatalists();
     };
 
@@ -1080,15 +1128,24 @@
 
         let html = `
             <div class="stat-card">
-                <div class="stat-title">Total Global</div>
+                <div class="stat-title" style="margin-bottom:23px;">Total Global</div>
                 <div class="stat-value">${formatCurrency(total)}</div>
             </div>
         `;
+        
         const cardThemes = ['orange', 'yellow', 'gray'];
         sortedProjects.slice(0, 3).forEach((proj, index) => {
+            const status = projectStatuses[proj[0]] || 'En cours';
+            let statusClass = 'status-en-cours';
+            if(status === 'Validé') statusClass = 'status-valide';
+            if(status === 'Abandonné') statusClass = 'status-abandonne';
+
             html += `
                 <div class="stat-card ${cardThemes[index % 3]}">
-                    <div class="stat-title">${proj[0]}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 0.5rem;">
+                        <div class="stat-title" style="margin-bottom:0;">${proj[0]}</div>
+                        <span class="status-badge ${statusClass}">${status}</span>
+                    </div>
                     <div class="stat-value">${formatCurrency(proj[1])}</div>
                 </div>
             `;
@@ -1096,10 +1153,129 @@
         statsContainer.innerHTML = html;
     };
 
+    // ==========================================
+    // GRAPHIQUES 3D ET HISTOGRAMME (HIGHCHARTS)
+    // ==========================================
+    const updateCharts = () => {
+        setTimeout(() => {
+            // Sécurité : l'Aperçu (Sandbox) de la plateforme bloque les scripts externes.
+            if (typeof Highcharts === 'undefined') {
+                const msg = '<div style="display:flex; height:100%; align-items:center; justify-content:center; text-align:center; color:var(--text-muted); font-size:0.9rem; padding:1rem; border: 2px dashed #e2e8f0; border-radius: 8px; background: #f8fafc;">⚠️ Mode Aperçu : Les graphiques 3D sont bloqués par la sécurité de la plateforme.<br><br>Ils s\'afficheront parfaitement sur votre lien Vercel !</div>';
+                document.getElementById('pieChartContainer').innerHTML = msg;
+                document.getElementById('barChartContainer').innerHTML = msg;
+                return;
+            }
+
+            const projectTotals = {};
+            const categoryTotals = {};
+            
+            expenses.forEach(exp => {
+                projectTotals[exp.project] = (projectTotals[exp.project] || 0) + exp.amount;
+                categoryTotals[exp.category] = (categoryTotals[exp.category] || 0) + exp.amount;
+            });
+
+            const pieData = Object.entries(projectTotals).map(([name, y]) => ({name, y}));
+            const barCategories = Object.keys(categoryTotals);
+            const barData = Object.values(categoryTotals);
+
+            // GRAPHIQUE 1 : Camembert 3D (Répartition par Ville)
+            Highcharts.chart('pieChartContainer', {
+                chart: {
+                    type: 'pie',
+                    options3d: { enabled: true, alpha: 45, beta: 0 },
+                    backgroundColor: 'transparent',
+                    animation: true
+                },
+                title: { text: null },
+                tooltip: {
+                    formatter: function() {
+                        return `<b>${this.point.name}</b><br/>Montant: ${new Intl.NumberFormat('fr-FR').format(this.y)} FCFA`;
+                    }
+                },
+                plotOptions: {
+                    pie: {
+                        allowPointSelect: true,
+                        cursor: 'pointer',
+                        depth: 45,
+                        dataLabels: { enabled: true, format: '{point.name}' },
+                        colors: ['#009900', '#e75e19', '#fffc00', '#3b82f6', '#8b5cf6', '#ec4899']
+                    }
+                },
+                series: [{ type: 'pie', name: 'Projets', data: pieData }]
+            });
+
+            // GRAPHIQUE 2 : Histogramme (Dépenses par Catégorie)
+            Highcharts.chart('barChartContainer', {
+                chart: { type: 'column', backgroundColor: 'transparent', animation: true },
+                title: { text: null },
+                xAxis: { categories: barCategories, crosshair: true },
+                yAxis: { min: 0, title: { text: 'Montant (FCFA)' } },
+                tooltip: {
+                    formatter: function() {
+                        return `<b>${this.x}</b><br/>Montant: ${new Intl.NumberFormat('fr-FR').format(this.y)} FCFA`;
+                    }
+                },
+                plotOptions: {
+                    column: {
+                        pointPadding: 0.2,
+                        borderWidth: 0,
+                        colorByPoint: true,
+                        colors: ['#e75e19', '#009900', '#fffc00', '#3b82f6', '#8b5cf6', '#ec4899']
+                    }
+                },
+                series: [{ name: 'Catégories', data: barData }],
+                legend: { enabled: false }
+            });
+        }, 150);
+    };
+
+
+    // Gestion du Modal de Statuts
+    const projectsModal = document.getElementById('projectsModal');
+    
+    function openProjectsModal() {
+        const container = document.getElementById('projects-list-container');
+        const uniqueCities = [...new Set(expenses.map(e => e.project))].sort();
+        
+        if(uniqueCities.length === 0) {
+            container.innerHTML = "<p style='text-align:center; color:#6b7280;'>Aucun projet enregistré pour le moment.</p>";
+        } else {
+            let html = '<div class="form-grid">';
+            uniqueCities.forEach(city => {
+                const currentStatus = projectStatuses[city] || 'En cours';
+                html += `
+                    <div class="form-group full-width" style="display:flex; justify-content:space-between; align-items:center; background:#f9fafb; padding:12px; border-radius:8px; border: 1px solid #e2e8f0;">
+                        <span style="font-weight:600; color:var(--text-dark);">${city}</span>
+                        <select class="form-control" style="width:auto; min-width:140px; padding:0.4rem; border-color:#cbd5e1;" onchange="updateProjStatus('${city}', this.value)">
+                            <option value="En cours" ${currentStatus==='En cours'?'selected':''}>⏳ En cours</option>
+                            <option value="Validé" ${currentStatus==='Validé'?'selected':''}>✅ Validé</option>
+                            <option value="Abandonné" ${currentStatus==='Abandonné'?'selected':''}>❌ Abandonné</option>
+                        </select>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        }
+        projectsModal.classList.add('active');
+    }
+
+    function closeProjectsModal() {
+        projectsModal.classList.remove('active');
+    }
+
+    window.updateProjStatus = (city, newStatus) => {
+        projectStatuses[city] = newStatus;
+        saveData(); 
+        updateStats(); 
+    };
+
     // Exports PDF / Excel
     const exportExcel = () => {
         const dataForExcel = expenses.map(exp => ({
-            'Date': exp.date, 'Heure': exp.time || '--:--', 'Ville': exp.project, 'Catégorie': exp.category, 'Destinataire': exp.recipient,
+            'Date': exp.date, 'Heure': exp.time || '--:--', 'Ville': exp.project, 
+            'Statut du Projet': projectStatuses[exp.project] || 'En cours',
+            'Catégorie': exp.category, 'Destinataire': exp.recipient,
             'Mode de Règlement': exp.paymentMethod, 'Description': exp.description, 'Montant (FCFA)': exp.amount
         }));
         const ws = XLSX.utils.json_to_sheet(dataForExcel);
@@ -1115,17 +1291,20 @@
         doc.setFontSize(10); doc.setTextColor(100); doc.text(`Date : ${new Date().toLocaleDateString('fr-FR')}`, 14, 28);
         
         doc.autoTable({
-            head: [["Date & Heure", "Ville", "Catégorie", "Bénéficiaire", "Règlement", "Montant"]],
-            body: expenses.sort((a,b)=>new Date(b.timestamp||b.date)-new Date(a.timestamp||a.date)).map(e => [
-                `${formatDate(e.date)} à ${e.time || '--:--'}`, e.project, e.category, e.recipient, e.paymentMethod, formatCurrency(e.amount)
-            ]),
+            head: [["Date", "Ville", "Catégorie", "Bénéficiaire", "Règlement", "Montant"]],
+            body: expenses.sort((a,b)=>new Date(b.timestamp||b.date)-new Date(a.timestamp||a.date)).map(e => {
+                const status = projectStatuses[e.project] || 'En cours';
+                return [
+                    `${formatDate(e.date)}`, `${e.project}\n[${status}]`, e.category, e.recipient, e.paymentMethod, formatCurrency(e.amount)
+                ];
+            }),
             startY: 35, theme: 'striped', headStyles: { fillColor: [0, 153, 0] },
             columnStyles: { 5: { halign: 'right' } }
         });
         doc.save('ImmoTrack.pdf');
     };
 
-    // Modal
+    // Modal d'ajout de dépense
     const modal = document.getElementById('expenseModal');
     const form = document.getElementById('expenseForm');
 
